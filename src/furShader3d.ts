@@ -431,6 +431,7 @@ export type FurPart = 'CAT_BODY' | 'QUADRUPED' | 'EAR' | 'TAIL' | 'ARM' | 'PAW';
  */
 export class FurShaderSystem {
   public readonly uniforms: Record<string, THREE.IUniform>;
+  private coatTexture: THREE.Texture | null = null;
 
   constructor() {
     this.uniforms = {
@@ -462,6 +463,9 @@ export class FurShaderSystem {
       uTailTip: { value: new THREE.Color('#141315') },
       uTailTipAmt: { value: 0 },
       uTailStripes: { value: 0 },
+      uCoatAtlas: { value: null },
+      uHasCoatAtlas: { value: 0 },
+      uTuckedArms: { value: new THREE.Vector2(1, 1) },
       uSpotCount: { value: 0 },
       uSpotPos: { value: Array.from({ length: MAX_CUSTOM_SPOTS }, () => new THREE.Vector4()) },
       uSpotCol: { value: Array.from({ length: MAX_CUSTOM_SPOTS }, () => new THREE.Vector4()) },
@@ -594,6 +598,15 @@ export class FurShaderSystem {
     const fragmentShader = `
       uniform vec3 uFur, uLight, uDark, uPatchA, uPatchB, uPoint, uInner, uPawColor, uEarOuter, uEarTip, uArmColor, uTailBase, uTailTip;
       uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes;
+      uniform sampler2D uCoatAtlas;
+      uniform float uHasCoatAtlas;
+      uniform vec2 uTuckedArms;
+
+      vec4 armCoat(float side, float across, float along) {
+        vec2 uv = vec2((side + clamp(across, 0.005, 0.995)) * 0.5,
+                       (1.0 - clamp(along, 0.005, 0.995)) * 0.25);
+        return texture2D(uCoatAtlas, uv);
+      }
       uniform int uSpotCount;
       uniform vec4 uSpotPos[${MAX_CUSTOM_SPOTS}];
       uniform vec4 uSpotCol[${MAX_CUSTOM_SPOTS}];
@@ -876,6 +889,49 @@ export class FurShaderSystem {
           col = mix(col, uTailTip, smoothstep(0.70, 0.90, vAlong) * uTailTipAmt);
         #endif
 
+        if (uHasCoatAtlas > 0.5) {
+          #ifdef EAR
+            float rootBlend = (1.0 - smoothstep(0.0, 0.13, abs(p.y))) * uEarOuterAmt;
+            col = mix(col, uEarOuter, rootBlend);
+          #endif
+          #if defined(CAT_BODY) || defined(QUADRUPED)
+            if (hp.y > -1.0) {
+              float faceRow = clamp((1.0 - hp.y) / 1.95, 0.002, 0.998);
+              float faceU = clamp(hp.x * 0.5 + 0.5, 0.002, 0.998);
+              vec4 face = texture2D(uCoatAtlas, vec2(faceU, 1.0 - 0.75 * faceRow));
+              if (hp.z < 0.16) {
+                // The nape continues the crown fur around the back of the skull.
+                float napeRow = 0.035 + faceRow * 0.17;
+                vec4 nape = texture2D(uCoatAtlas, vec2(faceU, 1.0 - 0.75 * napeRow));
+                nape.a *= smoothstep(-0.89, -0.49, hp.y + 0.08 * abs(hp.x));
+                face = mix(nape, face, smoothstep(-0.62, 0.16, hp.z));
+              }
+              col = mix(col, face.rgb, face.a);
+            }
+          #endif
+          #ifdef CAT_BODY
+            // At rest the forelegs sit inside the seamless torso mesh.
+            float along = (0.96 - p.y) / 0.82;
+            if (along > 0.0 && along < 1.0 && p.z > 0.15) {
+              float side = step(0.0, p.x);
+              float center = mix(0.52, 0.24, along);
+              float crossArm = (abs(p.x) - center) / mix(0.19, 0.115, along);
+              float coverage = (1.0 - smoothstep(0.80, 1.06, abs(crossArm))) * smoothstep(0.15, 0.37, p.z);
+              vec4 coat = armCoat(side, 0.5 + crossArm * (side - 0.5), along);
+              col = mix(col, coat.rgb, coat.a * coverage * mix(uTuckedArms.x, uTuckedArms.y, side));
+            }
+          #endif
+          #ifdef ARM
+            #ifdef LEFT
+              const float armSide = 0.0;
+            #else
+              const float armSide = 1.0;
+            #endif
+            vec4 coat = armCoat(armSide, 0.5 + 0.48 * normalize(vNormal).x, vAlong);
+            col = mix(col, coat.rgb, coat.a);
+          #endif
+        }
+
         // Designer-vinyl / soft matte-velvet 3D studio lighting (inspired by KuroCat app icon — ZERO KeyCat white outline!)
         vec3 n = normalize(vNormal);
         vec3 v = normalize(vViewDir);
@@ -926,6 +982,27 @@ export class FurShaderSystem {
       fragmentShader,
       defines,
     });
+  }
+
+  public setCoatAtlas(image: HTMLImageElement | null): void {
+    if ((this.coatTexture?.image ?? null) === image) return;
+    this.coatTexture?.dispose();
+    this.coatTexture = null;
+    this.uniforms.uHasCoatAtlas.value = 0;
+    this.uniforms.uCoatAtlas.value = null;
+    if (!image) return;
+
+    const texture = new THREE.Texture(image);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    this.coatTexture = texture;
+    const show = () => {
+      if (this.coatTexture !== texture || !image.naturalWidth) return;
+      texture.needsUpdate = true;
+      this.uniforms.uCoatAtlas.value = texture;
+      this.uniforms.uHasCoatAtlas.value = 1;
+    };
+    if (image.complete) show();
+    else image.addEventListener('load', show, { once: true });
   }
 
   public applyPalette(p: FurPalette3D, spots: CatSpot[] = []): void {

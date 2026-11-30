@@ -1626,6 +1626,7 @@ fn cat_skin_properties_schema() -> Value {
         "emoji": { "type": "string", "description": "Optional emoji badge, e.g. '🐱', '🐯', '🦊'" },
         "furColor": { "type": "string", "description": "Base coat hex color, e.g. '#f2a452'" },
         "furSecondaryColor": { "type": "string" },
+        "coatAtlas": { "type": "string", "pattern": "^data:image/(png|webp);base64,", "description": "Inline RGBA coat image. The upper 75% is the front of the face. The lower left and right tiles are the corresponding forelegs as seen from the front, from shoulder to paw. Transparent pixels retain the base coat." },
         "outlineColor": { "type": "string", "description": "Outer stroke hex color for light coats, e.g. '#5d5148'" },
         "legLineColor": { "type": "string" },
         "pattern": { "type": "string", "enum": ["solid", "bicolor", "tuxedo", "tabby", "calico", "siamese"] },

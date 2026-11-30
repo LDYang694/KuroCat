@@ -21,6 +21,7 @@ import {
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { t } from './i18n';
 import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
+import { drawArmCoat, drawHeadCoat, getCoatAtlas } from './catCoat';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
@@ -261,6 +262,12 @@ export class KuroCatEngine {
   public onAfterRender: (() => void) | null = null;
   public catBreed: CatBreed = 'black';
   public customSkin: ResolvedSkin | null = null;
+  private coatAtlas: HTMLImageElement | null = null;
+
+  private get loadedCoat(): HTMLImageElement | null {
+    const atlas = this.coatAtlas;
+    return atlas?.complete && atlas.naturalWidth > 0 ? atlas : null;
+  }
   private whiteKeyboard = false;
   private readonly pad = new Trackpad();
   private readonly padWidth = 80;
@@ -1699,6 +1706,7 @@ export class KuroCatEngine {
     const resolved = this.resolveAppearance(breedId, skin);
     this.catBreed = resolved.breed;
     this.customSkin = resolved.customSkin;
+    this.coatAtlas = getCoatAtlas(resolved.customSkin ? skin?.coatAtlas : undefined);
     if (resolved.breed === 'dafeiyu') {
       catAudio.setPurrIntensity(0);
       if (this.treatActive) {
@@ -8775,6 +8783,12 @@ export class KuroCatEngine {
       ctx.restore();
     }
 
+    const atlas = this.loadedCoat;
+    if (atlas) {
+      const halfWidth = 62 * contour.headWidth;
+      drawHeadCoat(ctx, atlas, maskShift - halfWidth, -35, halfWidth * 2, 87);
+    }
+
     ctx.restore(); // end head-space patterns
     ctx.restore(); // end body clip
 
@@ -9526,6 +9540,17 @@ export class KuroCatEngine {
       ctx.restore();
     }
 
+    const atlas = this.loadedCoat;
+    if (atlas && !isSmear && len > 1) {
+      ctx.save();
+      traceArmPath();
+      ctx.clip();
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.atan2(dy, dx) - Math.PI / 2);
+      drawArmCoat(ctx, atlas, side, -20, 0, 40, len);
+      ctx.restore();
+    }
+
     // Mitten paw ball
     ctx.save();
     if (!isSmear && !s.isDarkBase && !this.chromaKeyBg) {
@@ -9667,6 +9692,26 @@ export class KuroCatEngine {
       ctx.restore();
     }
 
+    const atlas = this.loadedCoat;
+    if (atlas) {
+      // Move narrow strips of the coat along the same quadratic as the bent limb.
+      let x = sh.x, y = sh.y;
+      const steps = 12;
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps, u = 1 - t;
+        const endX = u * u * sh.x + 2 * u * t * elbowX + t * t * cp.x;
+        const endY = u * u * sh.y + 2 * u * t * elbowY + t * t * cp.y;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.atan2(endY - y, endX - x) - Math.PI / 2);
+        drawArmCoat(ctx, atlas, paw.side, -10.5, 0, 21,
+          Math.hypot(endX - x, endY - y) + 0.3, (i - 1) / steps, t);
+        ctx.restore();
+        x = endX;
+        y = endY;
+      }
+    }
+
     ctx.fillStyle = s.pawColor;
     ctx.beginPath();
     ctx.ellipse(cp.x, cp.y, 12.8, 11.2, sign * 0.2, 0, Math.PI * 2);
@@ -9702,6 +9747,26 @@ export class KuroCatEngine {
     innerTopX: number,
     innerBotX: number,
   ): void {
+    if (this.loadedCoat) {
+      const pawX = (innerBotX + outerBotX) * 0.5 + sign * 2;
+      const pawY = botSp.y + 4;
+      this.drawCustomPlumpArm(ctx, s, paw.side, topSp.x + sign * 34, topSp.y,
+        pawX, pawY, 0.05, true);
+
+      ctx.save();
+      ctx.strokeStyle = colorWithAlpha(s.pawOutlineColor || s.legLineColor, 0.58);
+      ctx.lineWidth = 1.05;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (const toe of [-1, 1]) {
+        ctx.moveTo(pawX + toe * 5.0, pawY + 9.5);
+        ctx.quadraticCurveTo(pawX + toe * 5.5, pawY + 6.0, pawX + toe * 4.0, pawY + 4.0);
+      }
+      ctx.stroke();
+      ctx.restore();
+      return;
+    }
+
     const armPart = paw.side === 'left' ? 'leftArm' : 'rightArm';
     for (const sp of s.spots) {
       if (sp.part !== armPart) continue;

@@ -58,6 +58,7 @@ export interface CatSkinConfig {
   legLineColor?: string;
 
   pattern?: CatPattern;
+  coatAtlas?: string;
   maskColor?: string;
   foreheadBridgeColor?: string;
   flankColor?: string;

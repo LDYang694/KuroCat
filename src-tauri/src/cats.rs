@@ -60,6 +60,10 @@ pub struct CatSkinConfig {
     #[serde(default)]
     pub calico_patch_color: Option<String>,
 
+    // Optional inline RGBA coat atlas. Older skins use the procedural coat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coat_atlas: Option<String>,
+
     // Ears
     #[serde(default)]
     pub ear_outer_color: Option<String>,
@@ -719,6 +723,11 @@ pub fn sanitize_and_validate_cat(cat: &mut CatSkinConfig) -> Result<(), String> 
         ));
     }
 
+    if let Some(atlas) = &cat.coat_atlas {
+        if !atlas.starts_with("data:image/webp;base64,") && !atlas.starts_with("data:image/png;base64,") {
+            return Err("coatAtlas must be an embedded PNG or WebP image.".to_string());
+        }
+    }
     validate_opt_color("furSecondaryColor", &mut cat.fur_secondary_color)?;
     validate_opt_color("outlineColor", &mut cat.outline_color)?;
     validate_opt_color("legLineColor", &mut cat.leg_line_color)?;

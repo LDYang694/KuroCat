@@ -5,6 +5,7 @@ import {
   type CatEarShape,
   type CatSkinConfig,
 } from './catSkins';
+import { getCoatAtlas } from './catCoat';
 import type { KeyboardLayoutId, KeySpec } from './keyboardLayout';
 import type { PadPoint } from './trackpad';
 import type { CatHitZone, PeekEdge } from './catEngine';
@@ -2812,6 +2813,7 @@ export class KuroCatEngine3D {
     this.cancelHandover();
     this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
     this.stop();
+    this.furSystem.setCoatAtlas(null);
     this.nameTag3d.dispose();
     this.desk.dispose();
     this.scene.traverse((obj) => {
@@ -2984,6 +2986,7 @@ export class KuroCatEngine3D {
     const p = resolveFurPalette3D(skin, this.renderStyle);
     this.currentPalette = p;
     this.furSystem.applyPalette(p, skin.spots || []);
+    this.furSystem.setCoatAtlas(getCoatAtlas(skin.coatAtlas));
     this.desk.setAccentColors(p.accent, p.accentRight);
     this.desk.setStyle(this.renderStyle);
 
@@ -6289,6 +6292,7 @@ export class KuroCatEngine3D {
     // 9) Sleek Unified KuroCat Arms + Cozy Tucked Idle Belly Paws + Privacy Eye-Cover / Gamepad / Scruff / Edge-Peek Grip / Groom / Stretch / Knead!
     this.headMount.updateMatrixWorld(false);
     const privacyCover = smoothstep(0.05, 0.92, this.privacyClose) * peekCalm;
+    const hasCoatAtlas = Boolean(this.currentSkin?.coatAtlas);
     const updatePaw = (paw: PawTrack3D, isLeft: boolean) => {
       const activeForPrivacy = this.privacyClose > 0.05 && peek < 0.25;
       const activeForTreat =
@@ -6345,7 +6349,8 @@ export class KuroCatEngine3D {
           : 0;
       paw.tuckWeight += (wantTuck - paw.tuckWeight) * approach(wantTuck ? 6.5 : 20, dt);
 
-      this.tmpPawLocal.set(paw.side * 0.24, 0.16 - this.sleepAmt * 0.06, 0.54);
+      this.tmpPawLocal.set(paw.side * 0.24,
+        (hasCoatAtlas ? 0.22 : 0.16) - this.sleepAmt * 0.06, hasCoatAtlas ? 0.73 : 0.54);
       const tuckHome = this.attachLocal(this.tmpPawLocal, this.tmpV3);
 
       if (activeForPrivacy) {
@@ -6528,6 +6533,7 @@ export class KuroCatEngine3D {
       arm.hand.copy(pawTrack.pos);
 
       const tuck = pawTrack.tuckWeight;
+      this.furSystem.uniforms.uTuckedArms.value.setComponent(arm.s < 0 ? 0 : 1, tuck);
       const onMouse = arm.s < 0 && mousing;
       const reach = arm.shoulder.distanceTo(arm.hand);
       const flareScale = (1 - tuck * 0.85) * (1 - scruffBlend * 0.86);
