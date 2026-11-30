@@ -1666,7 +1666,7 @@ fn cat_skin_properties_schema() -> Value {
         "accentSideColor": { "type": "string" }
     });
     let sculpting = json!({
-        "faceShape": { "type": "string", "enum": ["round", "square", "wide", "fox", "oval"], "description": "Head silhouette: round (cat), square (Tibetan fox), wide (tiger/bear), fox (pointed chin), oval (bunny/capybara)" },
+        "faceShape": { "type": "string", "enum": ["round", "square", "wide", "fox", "oval", "shorthair"], "description": "Head silhouette: round (cat), square (Tibetan fox), wide (tiger/bear), fox (pointed chin), oval (bunny/capybara), shorthair (rounded cheeks and upright ears)" },
         "headWidth": { "type": "number", "minimum": 0.78, "maximum": 1.32, "description": "Horizontal head width multiplier (default 1.0)" },
         "jawSquareness": { "type": "number", "minimum": 0.0, "maximum": 1.0, "description": "Jawline & cheek squareness (0.0 round .. 1.0 boxy square face)" },
         "earShape": { "type": "string", "enum": ["cat", "round", "tall", "small", "wide", "folded", "floppy"], "description": "Ear silhouette: cat, round (tiger/bear/panda), tall (fox/bunny), small (Tibetan fox), wide (fennec), folded (Scottish Fold), floppy (lop bunny)" },

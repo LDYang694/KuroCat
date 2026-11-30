@@ -464,6 +464,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
       uDizzy: { value: 0 },
       uDizzyPhase: { value: 0 },
       uShineAmt: { value: 0 },
+      uShorthair: { value: 0 },
       uIs3D: { value: 1 },
       uLimbalAmt: { value: 0.28 },
     },
@@ -498,6 +499,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
       uniform float uDizzy;
       uniform float uDizzyPhase;
       uniform float uShineAmt;
+      uniform float uShorthair;
       uniform float uIs3D;
       uniform float uLimbalAmt;
       varying vec2 vEye;
@@ -509,9 +511,12 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
         vec2 rotEye = vec2(vEye.x * ct - vEye.y * st, vEye.x * st + vEye.y * ct);
         vec2 p = rotEye / max(uScale, vec2(0.05));
 
-        float r = length(p);
+        float lidCurve = 1.0 - uShorthair * 0.24 * min(1.0, p.x * p.x);
+        float r = length(vec2(p.x, (p.y - uShorthair * uSide * p.x * 0.12) / lidCurve));
         float aa = max(fwidth(r), 0.016);
         float outerMask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
+        float portraitLid = 0.82 - 0.39 * p.x * p.x + 0.16 * uSide * p.x;
+        if (uShorthair > 0.5) outerMask *= 1.0 - smoothstep(portraitLid - aa, portraitLid + aa, p.y);
         if (outerMask < 0.004) discard;
 
         // Zero-seam upper eyelid (grumpy angled brow + optional Tibetan-fox resting half-lidded squint)
@@ -565,6 +570,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
         }
 
         col *= (1.0 - lidShadow);
+        if (uShorthair > 0.5) col = mix(col, uLashCol, 0.65 * smoothstep(portraitLid - 0.09, portraitLid, p.y));
 
         // Specular catchlights (off on calm Black Cat for iconic KuroCat gaze; sparkles in Curious & light breeds!)
         if (uShineAmt > 0.02) {
@@ -2224,7 +2230,7 @@ export class KuroCatEngine3D {
     return merged;
   }
 
-  private buildEarGeometry(shape: CatEarShape): THREE.BufferGeometry {
+  private buildEarGeometry(shape: CatEarShape, shorthair = false): THREE.BufferGeometry {
     let earPts: Array<[number, number]>;
     switch (shape) {
       case 'round':
@@ -2321,7 +2327,18 @@ export class KuroCatEngine3D {
       ...earPts.map(([r, y]) => new THREE.Vector2(r, y)),
     ];
     const geo = new THREE.LatheGeometry(new THREE.SplineCurve(earSplinePts).getSpacedPoints(20), 26);
-    if (shape === 'folded') {
+    if (shorthair && shape === 'cat') {
+      // Pinch the outer tip and scoop a shallow concha into the forward surface.
+      const pos = geo.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+        const height = Math.max(0, Math.min(1, (y + .05) / .39));
+        const span = .23 * (1 - height) + .006;
+        const cup = Math.max(0, z / span) * Math.exp(-2.8 * (x / span) ** 2);
+        pos.setXYZ(i, x * .92 + .073 * height ** 1.25, y * 1.15, z * .90 - .057 * Math.sin(Math.PI * height) * cup);
+      }
+      geo.computeVertexNormals();
+    } else if (shape === 'folded') {
       const pos = geo.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         const x = pos.getX(i);
@@ -2480,7 +2497,8 @@ export class KuroCatEngine3D {
     oldBodyGeo.dispose();
 
     // Update 3D ear geometry & mount offsets so ears sit cleanly on flat/wide/square crowns or fold/droop naturally
-    const nextEarGeo = this.buildEarGeometry(contour.earShape);
+    const shorthair = contour.faceShape === 'shorthair';
+    const nextEarGeo = this.buildEarGeometry(contour.earShape, shorthair);
     const oldEarGeo = this.earGeo;
     this.earGeo = nextEarGeo;
     this.earMountX =
@@ -2506,7 +2524,7 @@ export class KuroCatEngine3D {
               : contour.earShape === 'folded'
                 ? 0.025
                 : 0)) +
-      (isOval ? 0.028 : 0);
+      (isOval ? 0.028 : 0) - (shorthair ? 0.026 : 0);
     this.earBaseTilt =
       (contour.earShape === 'wide'
         ? 0.24
@@ -2522,6 +2540,7 @@ export class KuroCatEngine3D {
     this.earBaseScale = contour.earScale;
     for (const e of this.ears) {
       e.mesh.geometry = nextEarGeo;
+      e.mesh.scale.x = shorthair && contour.earShape === 'cat' ? e.s : 1;
       e.tilt = this.earBaseTilt;
       e.group.scale.set(this.earBaseScale, this.earBaseScale * 1.04, this.earBaseScale);
     }
@@ -2985,7 +3004,7 @@ export class KuroCatEngine3D {
     this.applyContourGeometry(skin);
     const p = resolveFurPalette3D(skin, this.renderStyle);
     this.currentPalette = p;
-    this.furSystem.applyPalette(p, skin.spots || []);
+    this.furSystem.applyPalette(p, skin.spots || [], this.currentContour.faceShape === 'shorthair');
     this.furSystem.setCoatAtlas(getCoatAtlas(skin.coatAtlas));
     this.desk.setAccentColors(p.accent, p.accentRight);
     this.desk.setStyle(this.renderStyle);
@@ -3029,6 +3048,7 @@ export class KuroCatEngine3D {
       (e.mat.uniforms.uPupilCol.value as THREE.Color).set(p.pupil);
       (e.mat.uniforms.uLashCol.value as THREE.Color).set(lashCol);
       e.mat.uniforms.uRestSquint.value = this.currentContour.eyeSquint;
+      e.mat.uniforms.uShorthair.value = this.currentContour.faceShape === 'shorthair' ? 1 : 0;
       e.mat.uniforms.uPupilShape.value = pupilShapeCode;
       e.mat.uniforms.uIs3D.value = this.renderStyle === '3d' ? 1.0 : 0.0;
       e.mat.uniforms.uLimbalAmt.value = p.isDarkFur ? 0.22 : 0.56;
@@ -6100,7 +6120,8 @@ export class KuroCatEngine3D {
         let pRx: number;
         let pRy: number;
         if (pShape === 'round') {
-          const rP = (0.076 + curious * 0.036 + scruff * 0.030 + this.excite * 0.006) * pMul * (1 - cross * 0.24) * boopShrink;
+          const restRadius = this.currentContour.faceShape === 'shorthair' ? 0.091 : 0.076;
+          const rP = (restRadius + curious * 0.036 + scruff * 0.030 + this.excite * 0.006) * pMul * (1 - cross * 0.24) * boopShrink;
           pRx = clamp(rP, 0.028, irisRx - 0.016);
           pRy = clamp(rP, 0.028, irisRy - 0.008);
         } else if (pShape === 'slit') {
@@ -6148,7 +6169,7 @@ export class KuroCatEngine3D {
         e.mat.uniforms.uCurious.value = Math.max(curious, scruff * 0.55);
         e.mat.uniforms.uDizzy.value = dizzy;
         e.mat.uniforms.uDizzyPhase.value = this.dizzyPhase;
-        e.mat.uniforms.uShineAmt.value = shineAmt;
+        e.mat.uniforms.uShineAmt.value = this.currentContour.faceShape === 'shorthair' ? shineAmt * .62 : shineAmt;
       }
     }
 
@@ -6292,7 +6313,7 @@ export class KuroCatEngine3D {
     // 9) Sleek Unified KuroCat Arms + Cozy Tucked Idle Belly Paws + Privacy Eye-Cover / Gamepad / Scruff / Edge-Peek Grip / Groom / Stretch / Knead!
     this.headMount.updateMatrixWorld(false);
     const privacyCover = smoothstep(0.05, 0.92, this.privacyClose) * peekCalm;
-    const hasCoatAtlas = Boolean(this.currentSkin?.coatAtlas);
+    const showRestingPaws = Boolean(this.currentSkin?.coatAtlas) || this.currentContour.faceShape === 'shorthair';
     const updatePaw = (paw: PawTrack3D, isLeft: boolean) => {
       const activeForPrivacy = this.privacyClose > 0.05 && peek < 0.25;
       const activeForTreat =
@@ -6350,7 +6371,7 @@ export class KuroCatEngine3D {
       paw.tuckWeight += (wantTuck - paw.tuckWeight) * approach(wantTuck ? 6.5 : 20, dt);
 
       this.tmpPawLocal.set(paw.side * 0.24,
-        (hasCoatAtlas ? 0.22 : 0.16) - this.sleepAmt * 0.06, hasCoatAtlas ? 0.73 : 0.54);
+        (showRestingPaws ? 0.22 : 0.16) - this.sleepAmt * 0.06, showRestingPaws ? 0.73 : 0.54);
       const tuckHome = this.attachLocal(this.tmpPawLocal, this.tmpV3);
 
       if (activeForPrivacy) {

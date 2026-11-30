@@ -465,6 +465,7 @@ export class FurShaderSystem {
       uTailStripes: { value: 0 },
       uCoatAtlas: { value: null },
       uHasCoatAtlas: { value: 0 },
+      uShorthair: { value: 0 },
       uTuckedArms: { value: new THREE.Vector2(1, 1) },
       uSpotCount: { value: 0 },
       uSpotPos: { value: Array.from({ length: MAX_CUSTOM_SPOTS }, () => new THREE.Vector4()) },
@@ -600,6 +601,7 @@ export class FurShaderSystem {
       uniform float uStripes, uMuzzle, uBib, uCalico, uTuxedo, uPoints, uInnerAmt, uShade, uIsDarkFur, uEarOuterAmt, uEarTipAmt, uArmColorAmt, uTailBaseAmt, uTailTipAmt, uTailStripes;
       uniform sampler2D uCoatAtlas;
       uniform float uHasCoatAtlas;
+      uniform float uShorthair;
       uniform vec2 uTuckedArms;
 
       vec4 armCoat(float side, float across, float along) {
@@ -734,6 +736,13 @@ export class FurShaderSystem {
                 * smoothstep(0.04, 0.08, p.y)
                 * (1.0 - smoothstep(0.22, 0.25, p.y))
                 * smoothstep(-0.02, 0.04, p.z);
+          if (uShorthair > 0.5) {
+            float h = clamp((p.y / 1.15 + 0.05) / 0.39, 0.0, 1.0);
+            float across = (p.x - 0.073 * pow(h, 1.25)) / max(0.012, 0.22 * (1.0 - h));
+            inner = (1.0 - smoothstep(0.37, 0.87, abs(across)))
+                  * smoothstep(0.36, 0.73, h + 0.035 * across) * (1.0 - smoothstep(0.82, 0.96, h))
+                  * smoothstep(-0.006, 0.055, p.z);
+          }
           #ifdef LEFT
             pa = 1.0; pb = 0.0;
           #else
@@ -889,6 +898,19 @@ export class FurShaderSystem {
           col = mix(col, uTailTip, smoothstep(0.70, 0.90, vAlong) * uTailTipAmt);
         #endif
 
+        #if defined(CAT_BODY) || defined(QUADRUPED)
+          if (uShorthair > 0.5 && hp.z > 0.12) {
+            float front = smoothstep(0.12, 0.66, hp.z);
+            float height = smoothstep(0.26, 0.49, hp.y) * (1.0 - smoothstep(0.66, 0.93, hp.y));
+            float center = (hp.x + 0.025 * hp.y) / 0.040;
+            float side = (abs(hp.x) - (0.17 + 0.12 * hp.y)) / 0.037;
+            float brow = max(exp(-center * center), 0.88 * exp(-side * side));
+            col = mix(col, uDark, 0.56 * front * height * brow);
+            vec2 pad = (vec2(abs(hp.x), hp.y) - vec2(0.14, -0.18)) / vec2(0.22, 0.19);
+            col = mix(col, uPawColor, 0.73 * front * exp(-dot(pad, pad)));
+          }
+        #endif
+
         if (uHasCoatAtlas > 0.5) {
           #ifdef EAR
             float rootBlend = (1.0 - smoothstep(0.0, 0.13, abs(p.y))) * uEarOuterAmt;
@@ -1005,7 +1027,8 @@ export class FurShaderSystem {
     else image.addEventListener('load', show, { once: true });
   }
 
-  public applyPalette(p: FurPalette3D, spots: CatSpot[] = []): void {
+  public applyPalette(p: FurPalette3D, spots: CatSpot[] = [], shorthair = false): void {
+    this.uniforms.uShorthair.value = shorthair ? 1 : 0;
     const setColor = (key: string, hex: string) => {
       (this.uniforms[key].value as THREE.Color).set(hex);
     };

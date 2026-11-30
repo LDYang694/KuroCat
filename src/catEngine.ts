@@ -20,8 +20,9 @@ import {
 } from './trackpad';
 import { catAudio, sampleTailYowlMouth } from './audio';
 import { t } from './i18n';
-import { resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
+import { colorWithAlpha, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { drawArmCoat, drawHeadCoat, getCoatAtlas } from './catCoat';
+import { drawShorthairEye, drawShorthairHead, drawShorthairMuzzle } from './shorthairPortrait';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
@@ -165,26 +166,6 @@ function blendHex(colorA: string, colorB: string, t: number): string {
   const g = Math.round(a[1] + (b[1] - a[1]) * u);
   const bl = Math.round(a[2] + (b[2] - a[2]) * u);
   return `rgb(${r}, ${g}, ${bl})`;
-}
-
-function colorWithAlpha(color: string, alpha: number): string {
-  const a = Math.max(0, Math.min(1, alpha));
-  const c = color.trim();
-  const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
-  if (hex) {
-    let h = hex[1];
-    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    const r = parseInt(h.slice(0, 2), 16);
-    const g = parseInt(h.slice(2, 4), 16);
-    const b = parseInt(h.slice(4, 6), 16);
-    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
-  }
-  const rgb = c.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
-  if (rgb) {
-    const baseA = rgb[4] !== undefined ? parseFloat(rgb[4]) : 1;
-    return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${(baseA * a).toFixed(3)})`;
-  }
-  return c;
 }
 
 interface CatFxParticle {
@@ -5024,7 +5005,8 @@ export class KuroCatEngine {
       const neckPt = this.spinePoint(0.38, breath);
       this.nameTag2d.step(this.lastDt, neckPt.x + purrShift, this.scruffSwing, this.scruffAmount);
       const chub = this.customSkin?.contour.bodyChubbiness ?? 1.0;
-      this.nameTag2d.drawCollarTag(ctx, neckPt.x + purrShift, neckPt.y, 52 * chub, this.headTilt);
+      const collarWidth = this.customSkin?.contour.faceShape === 'shorthair' ? 46 : 52;
+      this.nameTag2d.drawCollarTag(ctx, neckPt.x + purrShift, neckPt.y, collarWidth * chub, this.headTilt);
     };
     const pawsCoverCollar =
       this.privacyMode ||
@@ -8447,8 +8429,10 @@ export class KuroCatEngine {
     const chubby = contour.bodyChubbiness;
     const isFox = contour.faceShape === 'fox';
     const isOval = contour.faceShape === 'oval';
+    const shorthair = contour.faceShape === 'shorthair';
 
     for (const slice of BODY_SLICES) {
+      if (shorthair && slice.t < 0.38) continue;
       const sp = this.spinePoint(slice.t, breath);
       let mult = 1.0;
       if (slice.t <= 0.14) {
@@ -8466,7 +8450,7 @@ export class KuroCatEngine {
       } else {
         mult = chubby * (slice.t > 0.45 ? bellySwell : 1);
       }
-      const hw = slice.hw * mult;
+      const hw = slice.hw * mult * (shorthair && slice.t === 0.38 ? 0.82 : 1);
 
       if (slice.t <= 0.38) {
         const tiltW = slice.t <= 0.30 ? 1.0 : (0.42 - slice.t) / 0.12;
@@ -8819,6 +8803,21 @@ export class KuroCatEngine {
     const earPerk = this.earPerkSpring.x;
     const airplaneDrop = Math.max(0, -earPerk) * 11;
     const airplaneSpread = Math.max(0, -earPerk) * 6;
+
+    if (shorthair) {
+      const turn = this.faceTurnX * 0.72;
+      ctx.shadowColor = 'transparent';
+      ctx.shadowOffsetY = 0;
+      this.drawHeadphonesBack(ctx);
+      drawShorthairHead(ctx, s, turn, lTwitch, rTwitch, earPerk);
+      drawShorthairMuzzle(ctx, s, turn, Math.max(this.yawnAmount, this.tailYowlAmount));
+      this.drawYawnOrLickMouth(ctx, turn, s.mouthColor || s.squintColor);
+      this.drawCustomEyes(ctx, s, turn, -1 + contour.eyeOffsetY * 11.0);
+      this.drawHeadphonesFront(ctx);
+      ctx.restore();
+      ctx.restore();
+      return;
+    }
 
     const earShape = contour.earShape;
     const earScale = contour.earScale;
@@ -9210,6 +9209,13 @@ export class KuroCatEngine {
 
       const restSquint = this.dizzyAmount > 0.2 ? 0 : contour.eyeSquint;
       const lidEff = this.dizzyAmount > 0.2 ? 0 : Math.max(cross, this.tailGlanceAmount * 0.45, this.treatImpatientAmt * 0.62);
+      if (contour.faceShape === 'shorthair' && this.dizzyAmount < .02) {
+        const gazeX = this.eyeLookX * (1 - this.boopCrossEye) - side * this.boopCrossEye;
+        const pupil = contour.pupilScale * (1 + curious * .12 - this.boopCrossEye * .2);
+        drawShorthairEye(ctx, s, side, rx, openRy, gazeX, this.eyeLookY, pupil, Math.max(restSquint, lidEff));
+        ctx.restore();
+        continue;
+      }
       const hasLid = lidEff > 0.04 || restSquint > 0.02;
       const restDrop = -openRy + openRy * 1.12 * restSquint;
       const innerDrop = Math.max(restDrop, -openRy + openRy * 0.90 * lidEff);
@@ -9747,7 +9753,7 @@ export class KuroCatEngine {
     innerTopX: number,
     innerBotX: number,
   ): void {
-    if (this.loadedCoat) {
+    if (this.loadedCoat || s.contour.faceShape === 'shorthair') {
       const pawX = (innerBotX + outerBotX) * 0.5 + sign * 2;
       const pawY = botSp.y + 4;
       this.drawCustomPlumpArm(ctx, s, paw.side, topSp.x + sign * 34, topSp.y,

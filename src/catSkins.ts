@@ -10,7 +10,7 @@ export interface CatSpot {
 }
 
 export type CatPattern = 'solid' | 'bicolor' | 'tuxedo' | 'tabby' | 'calico' | 'siamese';
-export type CatFaceShape = 'round' | 'square' | 'wide' | 'fox' | 'oval';
+export type CatFaceShape = 'round' | 'square' | 'wide' | 'fox' | 'oval' | 'shorthair';
 export type CatEarShape = 'cat' | 'round' | 'tall' | 'small' | 'wide' | 'folded' | 'floppy';
 export type CatPupilShape = 'oval' | 'round' | 'slit' | 'dot' | 'star';
 export type CatNoseShape = 'cat' | 'round' | 'wide' | 'small' | 'none';
@@ -184,7 +184,7 @@ function clampNum(v: number, lo: number, hi: number): number {
 export function resolveCatContour(raw?: Partial<CatSkinConfig> | null): CatContourResolved {
   const fsRaw = (raw?.faceShape || 'round').toLowerCase();
   const faceShape: CatFaceShape =
-    fsRaw === 'square' || fsRaw === 'wide' || fsRaw === 'fox' || fsRaw === 'oval'
+    fsRaw === 'square' || fsRaw === 'wide' || fsRaw === 'fox' || fsRaw === 'oval' || fsRaw === 'shorthair'
       ? fsRaw
       : 'round';
 
@@ -279,6 +279,26 @@ function parseHexLuminance(hex: string): number {
   const g = parseInt(h.slice(2, 4), 16) / 255;
   const b = parseInt(h.slice(4, 6), 16) / 255;
   return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+export function colorWithAlpha(color: string, alpha: number): string {
+  const a = Math.max(0, Math.min(1, alpha));
+  const c = color.trim();
+  const hex = c.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (hex) {
+    let h = hex[1];
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const r = parseInt(h.slice(0, 2), 16);
+    const g = parseInt(h.slice(2, 4), 16);
+    const b = parseInt(h.slice(4, 6), 16);
+    return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+  }
+  const rgb = c.match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+  if (rgb) {
+    const baseA = rgb[4] !== undefined ? parseFloat(rgb[4]) : 1;
+    return `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${(baseA * a).toFixed(3)})`;
+  }
+  return c;
 }
 
 export function isLightColor(hex: string): boolean {

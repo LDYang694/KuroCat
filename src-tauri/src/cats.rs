@@ -125,7 +125,7 @@ pub struct CatSkinConfig {
     pub accent_side_color: Option<String>,
 
     // Optional contour & full facial sculpting overrides (v5.1.3+; omit to keep classic round cat!)
-    // faceShape: "round" | "square" | "wide" | "fox" | "oval"
+    // faceShape: "round" | "square" | "wide" | "fox" | "oval" | "shorthair"
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub face_shape: Option<String>,
     // Horizontal head width multiplier (0.78..=1.32, default 1.0)
@@ -631,6 +631,7 @@ fn validate_opt_color(field: &str, val: &mut Option<String>) -> Result<(), Strin
 pub fn normalize_face_shape(raw: &str) -> Option<String> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "round" | "default" | "cat" => Some("round".to_string()),
+        "shorthair" => Some("shorthair".to_string()),
         "square" | "box" | "tibetan-fox" | "fox-square" => Some("square".to_string()),
         "wide" | "tiger" | "broad" | "bear" => Some("wide".to_string()),
         "fox" | "pointed" | "slim" | "v" => Some("fox".to_string()),
@@ -959,8 +960,8 @@ pub fn cat_schema_guide() -> serde_json::Value {
         },
         "contourOptions": {
             "faceShape": {
-                "values": ["round", "square", "wide", "fox", "oval"],
-                "guide": "round = classic chubby cat; square = boxy Tibetan fox (藏狐方脸); wide = bold broad tiger/bear/lion cheeks (老虎宽腮); fox = sleek tapered fox chin; oval = taller bunny/capybara face"
+                "values": ["round", "square", "wide", "fox", "oval", "shorthair"],
+                "guide": "round = classic chubby cat; square = boxy Tibetan fox (藏狐方脸); wide = broad tiger cheeks (老虎宽腮); fox = tapered chin; oval = taller face; shorthair = rounded cheeks, almond eyes and tapered upright ears"
             },
             "headWidth": "Horizontal head width multiplier (0.78..1.32, default 1.0)",
             "jawSquareness": "Jaw/cheek angularity (0.0..1.0; 0.85..0.95 creates a crisp square face)",
