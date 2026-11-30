@@ -1692,6 +1692,7 @@ fn cat_skin_properties_schema() -> Value {
         "blushAlways": { "type": "boolean", "description": "Keep soft rosy cheek blush permanently visible even when not being petted" },
         "blushScale": { "type": "number", "minimum": 0.50, "maximum": 1.60, "description": "Cheek blush size multiplier (default 1.0)" },
         "bodyChubbiness": { "type": "number", "minimum": 0.80, "maximum": 1.25, "description": "Torso chubbiness multiplier (default 1.0)" },
+        "bodyPose": { "type": "string", "enum": ["seated", "upright"], "description": "Sitting posture. Upright places the forepaws under the shoulders, ahead of the haunches." },
         "spots": {
             "type": "array",
             "description": "Custom cat markings/spots (up to 16 in 3D, unlimited in 2D). rx/ry are in 2D canvas px (recommended 6..42).",

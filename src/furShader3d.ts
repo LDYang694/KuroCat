@@ -466,6 +466,7 @@ export class FurShaderSystem {
       uCoatAtlas: { value: null },
       uHasCoatAtlas: { value: 0 },
       uShorthair: { value: 0 },
+      uPlantedForepaws: { value: 0 },
       uTuckedArms: { value: new THREE.Vector2(1, 1) },
       uSpotCount: { value: 0 },
       uSpotPos: { value: Array.from({ length: MAX_CUSTOM_SPOTS }, () => new THREE.Vector4()) },
@@ -602,6 +603,9 @@ export class FurShaderSystem {
       uniform sampler2D uCoatAtlas;
       uniform float uHasCoatAtlas;
       uniform float uShorthair;
+      #ifdef CAT_BODY
+        uniform float uPlantedForepaws;
+      #endif
       uniform vec2 uTuckedArms;
 
       vec4 armCoat(float side, float across, float along) {
@@ -650,6 +654,7 @@ export class FurShaderSystem {
           vec3 hp = vec3(p.x / 0.62, (p.y - 1.56) / 0.44, p.z / 0.50);
           float headZone = smoothstep(1.22, 1.42, p.y);
           float torsoZone = 1.0 - smoothstep(1.18, 1.42, p.y);
+          float paintedTabby = uShorthair * uHasCoatAtlas * uStripes;
 
           // Uniform-coherent early skips: solid Black Cat skips 100% of procedural pattern ALU ops!
           float hasHeadMark = uPoints + uMuzzle + uTuxedo + uStripes;
@@ -696,7 +701,8 @@ export class FurShaderSystem {
             float ang = abs(atan(p.x, p.z));
             if (uBib > 0.01 || uTuxedo > 0.01 || uCalico > 0.01) {
               float bibW = mix(0.46, 0.74, smoothstep(0.45, 1.35, p.y));
-              bib = (1.0 - smoothstep(bibW * 0.88, bibW, ang)) * (1.0 - smoothstep(1.30, 1.48, p.y));
+              float bibEdge = mix(bibW * 0.88, bibW * 0.40, paintedTabby);
+              bib = (1.0 - smoothstep(bibEdge, bibW + paintedTabby * 0.34, ang)) * (1.0 - smoothstep(1.30, 1.48, p.y));
               light = max(light, bib * max(uBib, uTuxedo));
             }
 
@@ -711,6 +717,17 @@ export class FurShaderSystem {
               float wave = p.y * 0.88 + 0.05 * sin(ang * 3.0);
               float reach = smoothstep(0.55, 1.05, ang);
               float band = rings(wave, 5.2, 0.36 * reach) * step(0.18, p.y) * torsoZone;
+              if (paintedTabby > 0.5) {
+                float crest = cos(wave * 5.2 * 6.2832);
+                band = smoothstep(0.24, 0.98, crest) * 0.58 * reach * smoothstep(0.12, 0.30, p.y) * torsoZone;
+                #ifdef CAT_BODY
+                  if (uPlantedForepaws > 0.5) {
+                    float chest = p.y + 0.13 * cos(ang * 1.5) + 0.012 * sin(19.0 * p.x + 10.0 * p.y);
+                    float necklace = smoothstep(0.40, 0.98, cos(chest * 38.0)) * smoothstep(0.30, 0.65, ang);
+                    band = max(band, necklace * (1.0 - smoothstep(1.15, 1.70, ang)) * smoothstep(0.60, 0.88, p.y) * torsoZone * 0.65);
+                  }
+                #endif
+              }
               dark = max(dark, band * uStripes);
             }
           }

@@ -44,6 +44,7 @@ export interface CatContourResolved {
   blushAlways: boolean;
   blushScale: number;
   bodyChubbiness: number;
+  bodyPose: 'seated' | 'upright';
 }
 
 export interface CatSkinConfig {
@@ -126,6 +127,7 @@ export interface CatSkinConfig {
   blushAlways?: boolean;
   blushScale?: number;
   bodyChubbiness?: number;
+  bodyPose?: 'seated' | 'upright';
 
   spots?: CatSpot[];
 }
@@ -267,6 +269,7 @@ export function resolveCatContour(raw?: Partial<CatSkinConfig> | null): CatConto
     blushAlways: Boolean(raw?.blushAlways),
     blushScale: numOr(raw?.blushScale, 0.50, 1.60, 1.0),
     bodyChubbiness: numOr(raw?.bodyChubbiness, 0.80, 1.25, 1.0),
+    bodyPose: raw?.bodyPose === 'upright' ? 'upright' : 'seated',
   };
 }
 

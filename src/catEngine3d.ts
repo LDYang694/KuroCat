@@ -53,6 +53,14 @@ const Z_SCALE = 0.82;
 const BODY_H = 1.98;
 const HEAD_CY = 1.56;
 
+function hasCloseFold(contour: CatContourResolved): boolean {
+  return contour.faceShape === 'shorthair' && contour.earShape === 'folded';
+}
+
+function eyeHeight(contour: CatContourResolved): number {
+  return (hasCloseFold(contour) ? 0.050 : 0.105) - contour.eyeOffsetY * 0.085;
+}
+
 interface PawTrack3D {
   side: -1 | 1;
   pos: THREE.Vector3;
@@ -465,6 +473,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
       uDizzyPhase: { value: 0 },
       uShineAmt: { value: 0 },
       uShorthair: { value: 0 },
+      uCloseFold: { value: 0 },
       uIs3D: { value: 1 },
       uLimbalAmt: { value: 0.28 },
     },
@@ -500,6 +509,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
       uniform float uDizzyPhase;
       uniform float uShineAmt;
       uniform float uShorthair;
+      uniform float uCloseFold;
       uniform float uIs3D;
       uniform float uLimbalAmt;
       varying vec2 vEye;
@@ -512,10 +522,11 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
         vec2 p = rotEye / max(uScale, vec2(0.05));
 
         float lidCurve = 1.0 - uShorthair * 0.24 * min(1.0, p.x * p.x);
-        float r = length(vec2(p.x, (p.y - uShorthair * uSide * p.x * 0.12) / lidCurve));
+        float eyeSlope = uShorthair * 0.12 + uCloseFold * 0.16;
+        float r = length(vec2(p.x, (p.y - eyeSlope * uSide * p.x) / lidCurve));
         float aa = max(fwidth(r), 0.016);
         float outerMask = 1.0 - smoothstep(1.0 - aa, 1.0 + aa, r);
-        float portraitLid = 0.82 - 0.39 * p.x * p.x + 0.16 * uSide * p.x;
+        float portraitLid = 0.82 - 0.39 * p.x * p.x + (0.16 + uCloseFold * 0.17) * uSide * p.x;
         if (uShorthair > 0.5) outerMask *= 1.0 - smoothstep(portraitLid - aa, portraitLid + aa, p.y);
         if (outerMask < 0.004) discard;
 
@@ -548,7 +559,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
         col = mix(col, col * 0.50 + vec3(0.01), limbal * uLimbalAmt);
 
         // Crisp analytical pupil strictly clipped inside iris boundary (oval / round / sharp cat slit / dot / star)
-        vec2 pd = (p - uPupilCenter) / max(uPupilRad, vec2(0.05));
+        vec2 pd = (p - uPupilCenter - vec2(0.0, 0.14 * uCloseFold)) / max(uPupilRad, vec2(0.05));
         float pr;
         if (uPupilShape > 1.5 && uPupilShape < 2.5) {
           // Sharp vertical feline slit
@@ -582,6 +593,7 @@ function createEyeShaderMaterial(side: -1 | 1): THREE.ShaderMaterial {
           vec2 d2 = p - (uPupilCenter * 0.34 + vec2(0.29, -0.30));
           float r2 = 0.10 * sAmt;
           float h2 = 1.0 - smoothstep(r2 - 0.022, r2 + 0.018, length(d2));
+          h2 *= 1.0 - uCloseFold * 0.83;
 
           float h3 = 0.0;
           if (uCurious > 0.15) {
@@ -2131,7 +2143,16 @@ export class KuroCatEngine3D {
     const baseY = noseY - 0.032 - offsetY * 0.048;
     const halfW = 0.064 * sc;
     const thick = 0.0050 * Math.max(0.8, Math.sqrt(sc));
-    if (shape === 'smile') {
+    if (hasCloseFold(this.currentContour) && shape === 'w') {
+      this.mouthTube.update(
+        (t, out) => {
+          const x = mix(-halfW * 1.34, halfW * 1.34, t);
+          const y = baseY - 0.037 * Math.sin(Math.abs(2 * t - 1) * Math.PI * 0.5);
+          out.set(x, y, this.surfaceZ(x, y) + 0.024);
+        },
+        (t) => thick * (0.26 + 0.74 * Math.sin(t * Math.PI)),
+      );
+    } else if (shape === 'smile') {
       this.mouthTube.update(
         (t, out) => {
           const x = mix(-halfW * 1.05, halfW * 1.05, t);
@@ -2179,7 +2200,7 @@ export class KuroCatEngine3D {
     const geos: Array<{ geo: THREE.BufferGeometry }> = [];
     const eScale = contour.eyeScale;
     const eAspect = contour.eyeAspect;
-    const lyEye = 0.105 - contour.eyeOffsetY * 0.085;
+    const lyEye = eyeHeight(contour);
     const browY = lyEye + 0.136 * eScale * eAspect + 0.056;
     const span = 0.095 * Math.max(0.75, eScale);
     for (const s of [-1, 1] as const) {
@@ -2345,9 +2366,11 @@ export class KuroCatEngine3D {
         const y = pos.getY(i);
         const z = pos.getZ(i);
         const foldU = smoothstep(0.06, 0.29, y);
-        const ny = y - foldU * foldU * 0.14;
+        // A close fold rolls out over the temple, leaving the crown as the highest point.
+        const nx = shorthair ? x + foldU * 0.115 : x;
+        const ny = y - foldU * foldU * (shorthair ? 0.26 : 0.14);
         const nz = z + foldU * 0.22;
-        pos.setXYZ(i, x, ny, nz);
+        pos.setXYZ(i, nx, ny, nz);
       }
       geo.computeVertexNormals();
     } else if (shape === 'floppy') {
@@ -2369,17 +2392,20 @@ export class KuroCatEngine3D {
     const hw = this.currentContour.headWidth;
     const wLen = this.currentContour.whiskerLength;
     if (wLen <= 0.01) return new THREE.BufferGeometry();
-    const xBase = 0.38 * mix(1.0, hw, 0.55);
+    const closeFold = hasCloseFold(this.currentContour);
+    const xBase = (closeFold ? 0.21 : 0.38) * mix(1.0, hw, 0.55);
     const whiskerGeos: Array<{ geo: THREE.BufferGeometry }> = [];
     for (const s of [-1, 1] as const) {
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < (closeFold ? 4 : 3); i++) {
         const tube = new TaperTube3D(8, 4, this.whiskerMat, 12);
-        const y0 = -0.085 - i * 0.048;
+        const y0 = closeFold ? -0.15 - i * 0.018 : -0.085 - i * 0.048;
         const x0 = s * xBase;
         const z0 = this.surfaceZ(x0, y0) + 0.012;
         const a = new THREE.Vector3(x0, y0, z0);
-        const c = new THREE.Vector3(s * (xBase + 0.10 * wLen), y0 - (0.008 + i * 0.006) * wLen, z0 - 0.03 * wLen);
-        const b = new THREE.Vector3(s * (xBase + 0.20 * wLen), y0 - (0.022 + i * 0.016) * wLen, z0 - 0.09 * wLen);
+        const reach = (closeFold ? 0.42 - i * 0.023 : 0.20) * wLen;
+        const droop = closeFold ? -0.012 + i * 0.052 : 0.022 + i * 0.016;
+        const c = new THREE.Vector3(s * (xBase + reach * 0.50), y0 - (0.008 + i * 0.006) * wLen, z0 - 0.03 * wLen);
+        const b = new THREE.Vector3(s * (xBase + reach), y0 - droop * wLen, z0 - 0.09 * wLen);
         tube.update(
           (t, out) => {
             const u = 1 - t;
@@ -2426,6 +2452,7 @@ export class KuroCatEngine3D {
       contour.eyebrowStyle,
       contour.blushScale.toFixed(3),
       contour.bodyChubbiness.toFixed(3),
+      contour.bodyPose,
     ].join('|');
     if (key === this.lastContourKey) return;
     this.lastContourKey = key;
@@ -2436,8 +2463,25 @@ export class KuroCatEngine3D {
     const isFox = contour.faceShape === 'fox';
     const isWide = contour.faceShape === 'wide';
     const isOval = contour.faceShape === 'oval';
+    const upright = contour.bodyPose === 'upright';
+    this.furSystem.uniforms.uPlantedForepaws.value = upright ? 1 : 0;
+    for (const arm of this.arms) {
+      if (upright) arm.shoulderLocal.set(arm.s * 0.36, 0.88, 0.31);
+      else arm.shoulderLocal.set(arm.s * 0.54, 0.78, 0.22);
+    }
+    this.hindPaws.forEach((paw, i) => {
+      const side = i === 0 ? -1 : 1;
+      paw.baseX = side * (upright ? 0.55 : 0.56);
+      paw.baseZ = upright ? 0.26 : 0.34;
+      if (upright) paw.mesh.scale.set(0.156, 0.096, 0.155);
+      else paw.mesh.scale.set(0.185, 0.11, 0.165);
+    });
 
-    const ctrlPts: Array<[number, number]> = [
+    const hips: Array<[number, number]> = upright ? [
+      [0, 0.045], [0.40 * chubby, 0.049], [0.59 * chubby, 0.10],
+      [0.73 * chubby, 0.24], [0.77 * chubby, 0.45], [0.72 * chubby, 0.67],
+      [0.63 * chubby, 0.90], [0.58 * mix(chubby, hw, 0.25), 1.12],
+    ] : [
       [0.0, 0.0],
       [0.46 * mix(1, chubby, 0.65), 0.006],
       [0.60 * chubby, 0.06],
@@ -2446,6 +2490,9 @@ export class KuroCatEngine3D {
       [0.76 * chubby, 0.67],
       [0.68 * chubby, 0.91],
       [0.60 * mix(chubby, hw, 0.25), 1.12],
+    ];
+    const ctrlPts: Array<[number, number]> = [
+      ...hips,
       [0.57 * mix(chubby, hw, 0.55) * (1 + jawSq * 0.06 - (isFox ? 0.08 : 0)), 1.32],
       [0.65 * hw * (isFox ? 0.90 : isWide ? 1.04 : 1.0) * (1 + jawSq * 0.05), 1.50],
       [0.61 * hw * (1 + jawSq * 0.08) * (isOval ? 0.96 : 1.0), 1.69],
@@ -2498,6 +2545,7 @@ export class KuroCatEngine3D {
 
     // Update 3D ear geometry & mount offsets so ears sit cleanly on flat/wide/square crowns or fold/droop naturally
     const shorthair = contour.faceShape === 'shorthair';
+    const closeFold = hasCloseFold(contour);
     const nextEarGeo = this.buildEarGeometry(contour.earShape, shorthair);
     const oldEarGeo = this.earGeo;
     this.earGeo = nextEarGeo;
@@ -2509,7 +2557,7 @@ export class KuroCatEngine3D {
           (contour.earShape === 'round'
             ? 0.05
             : contour.earShape === 'folded'
-              ? 0.06
+              ? (closeFold ? 0.112 : 0.06)
               : 0)) *
       contour.earSpacing;
     this.earMountY =
@@ -2522,7 +2570,7 @@ export class KuroCatEngine3D {
             : contour.earShape === 'small'
               ? 0.065
               : contour.earShape === 'folded'
-                ? 0.025
+                ? (closeFold ? 0.008 : 0.025)
                 : 0)) +
       (isOval ? 0.028 : 0) - (shorthair ? 0.026 : 0);
     this.earBaseTilt =
@@ -2540,7 +2588,7 @@ export class KuroCatEngine3D {
     this.earBaseScale = contour.earScale;
     for (const e of this.ears) {
       e.mesh.geometry = nextEarGeo;
-      e.mesh.scale.x = shorthair && contour.earShape === 'cat' ? e.s : 1;
+      e.mesh.scale.x = (shorthair && contour.earShape === 'cat') || closeFold ? e.s : 1;
       e.tilt = this.earBaseTilt;
       e.group.scale.set(this.earBaseScale, this.earBaseScale * 1.04, this.earBaseScale);
     }
@@ -2551,7 +2599,7 @@ export class KuroCatEngine3D {
     const eAspect = contour.eyeAspect;
     this.eyePatchRx = EYE_MAX_RX * Math.max(1.0, eScale * 1.05);
     this.eyePatchRy = EYE_MAX_RY * Math.max(1.0, eScale * eAspect * 1.05);
-    const lyEye = 0.105 - contour.eyeOffsetY * 0.085;
+    const lyEye = eyeHeight(contour);
     const bScale = contour.blushScale;
 
     for (const e of this.eyes) {
@@ -2602,14 +2650,14 @@ export class KuroCatEngine3D {
       );
     }
 
-    const NY = -0.042 - contour.noseOffsetY * 0.055;
+    const NY = (closeFold ? -0.122 : -0.042) - contour.noseOffsetY * 0.055;
     this.noseBaseY = NY;
     const oldNoseGeo = this.noseMesh.geometry;
     this.noseMesh.geometry = this.buildNoseGeometry(contour.noseShape, contour.noseScale);
     oldNoseGeo.dispose();
     this.noseMesh.position.set(0, NY, this.surfaceZ(0, NY) + 0.024);
 
-    const mouthAnchorY = -0.092 - contour.mouthOffsetY * 0.048;
+    const mouthAnchorY = (closeFold ? -0.18 : -0.092) - contour.mouthOffsetY * 0.048;
     const yawnZ = Math.max(this.surfaceZ(0, mouthAnchorY), this.surfaceZ(0, mouthAnchorY - 0.06)) + 0.030;
     this.yawnGroup.position.set(0, mouthAnchorY, yawnZ);
     this.yowlGroup.position.set(0, mouthAnchorY, yawnZ + 0.001);
@@ -2718,7 +2766,6 @@ export class KuroCatEngine3D {
       this.bend.z * wHead,
     );
     this.headMount.rotation.set(this.headRot.pitch, this.headRot.yaw, this.headRot.roll, 'YXZ');
-
     if (!this.collarGroup.visible) return;
     const y = this.collarY - 0.18 * clamp(this.headRot.pitch + 0.06, 0, 0.45);
     const s = this.radiusAtY(y) / Math.max(0.05, this.collarR);
@@ -3049,6 +3096,7 @@ export class KuroCatEngine3D {
       (e.mat.uniforms.uLashCol.value as THREE.Color).set(lashCol);
       e.mat.uniforms.uRestSquint.value = this.currentContour.eyeSquint;
       e.mat.uniforms.uShorthair.value = this.currentContour.faceShape === 'shorthair' ? 1 : 0;
+      e.mat.uniforms.uCloseFold.value = hasCloseFold(this.currentContour) ? 1 : 0;
       e.mat.uniforms.uPupilShape.value = pupilShapeCode;
       e.mat.uniforms.uIs3D.value = this.renderStyle === '3d' ? 1.0 : 0.0;
       e.mat.uniforms.uLimbalAmt.value = p.isDarkFur ? 0.22 : 0.56;
@@ -3204,7 +3252,7 @@ export class KuroCatEngine3D {
     this.catRoot.updateMatrixWorld(true);
     for (const arm of this.arms) {
       const pawTrack = arm.s < 0 ? this.paws.L : this.paws.R;
-      this.tmpPawLocal.set(arm.s * 0.24, 0.16, 0.54);
+      this.setRestingPawLocal(arm.s, false, 0);
       this.attachLocal(this.tmpPawLocal, pawTrack.pos);
       pawTrack.last.copy(pawTrack.pos);
       pawTrack.spring.x.copy(pawTrack.pos);
@@ -3390,6 +3438,14 @@ export class KuroCatEngine3D {
       scruffAmt: this.scruffAmt,
       scruffSwing: this.scruffSwing,
     });
+  }
+
+  private setRestingPawLocal(side: number, beforeChest: boolean, sleep: number): void {
+    if (this.currentContour.bodyPose === 'upright') {
+      this.tmpPawLocal.set(side * 0.23, 0.115, 0.69);
+    } else {
+      this.tmpPawLocal.set(side * 0.24, (beforeChest ? 0.22 : 0.16) - sleep * 0.06, beforeChest ? 0.73 : 0.54);
+    }
   }
 
   public setHeadphones(active: boolean): void {
@@ -6205,6 +6261,7 @@ export class KuroCatEngine3D {
     const loose = this.tmpTailLoose;
     const tmpTail = this.tmpTailScratch;
     this.catRoot.updateMatrixWorld(false);
+    const upright = this.currentContour.bodyPose === 'upright';
     for (let i = 0; i < this.tailRestPts.length; i++) {
       const w = i / (this.tailRestPts.length - 1);
       const pt = this.tailCurve.points[i].lerpVectors(this.tailRestPts[i], this.tailSleepPts[i], this.sleepAmt);
@@ -6370,8 +6427,7 @@ export class KuroCatEngine3D {
           : 0;
       paw.tuckWeight += (wantTuck - paw.tuckWeight) * approach(wantTuck ? 6.5 : 20, dt);
 
-      this.tmpPawLocal.set(paw.side * 0.24,
-        (showRestingPaws ? 0.22 : 0.16) - this.sleepAmt * 0.06, showRestingPaws ? 0.73 : 0.54);
+      this.setRestingPawLocal(paw.side, showRestingPaws, this.sleepAmt);
       const tuckHome = this.attachLocal(this.tmpPawLocal, this.tmpV3);
 
       if (activeForPrivacy) {
@@ -6554,7 +6610,7 @@ export class KuroCatEngine3D {
       arm.hand.copy(pawTrack.pos);
 
       const tuck = pawTrack.tuckWeight;
-      this.furSystem.uniforms.uTuckedArms.value.setComponent(arm.s < 0 ? 0 : 1, tuck);
+      this.furSystem.uniforms.uTuckedArms.value.setComponent(arm.s < 0 ? 0 : 1, upright ? 0 : tuck);
       const onMouse = arm.s < 0 && mousing;
       const reach = arm.shoulder.distanceTo(arm.hand);
       const flareScale = (1 - tuck * 0.85) * (1 - scruffBlend * 0.86);
@@ -6609,8 +6665,8 @@ export class KuroCatEngine3D {
         },
         // Cute chubby plush kitten arms (keep wrist plump & flush across bezel in Edge-Peek!)
         (u) =>
-          mix(0.118, mix(0.082, 0.094, peek), smoothstep(0.0, 0.88, u)) *
-          mix(1.0, 0.76, tuck * (1 - u * 0.4)) *
+          mix(upright ? 0.147 : 0.118, mix(0.082, 0.094, peek), smoothstep(0.0, 0.88, u)) *
+          mix(1.0, upright ? 1.0 : 0.76, tuck * (1 - u * 0.4)) *
           mix(1.0, 0.88, scruffBlend * (1 - u * 0.35)) *
           mix(1.0, 0.96, peek),
       );

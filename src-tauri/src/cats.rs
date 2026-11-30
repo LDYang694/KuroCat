@@ -210,6 +210,8 @@ pub struct CatSkinConfig {
     // Torso chubbiness multiplier (0.80..=1.25, default 1.0)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body_chubbiness: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_pose: Option<String>,
 
     // Unique pet birthmarks / patches
     #[serde(default)]
@@ -869,6 +871,12 @@ pub fn sanitize_and_validate_cat(cat: &mut CatSkinConfig) -> Result<(), String> 
     cat.whisker_length = cat.whisker_length.map(|v| v.clamp(0.0, 1.60));
     cat.blush_scale = cat.blush_scale.map(|v| v.clamp(0.50, 1.60));
     cat.body_chubbiness = cat.body_chubbiness.map(|v| v.clamp(0.80, 1.25));
+    if let Some(pose) = &mut cat.body_pose {
+        *pose = pose.trim().to_ascii_lowercase();
+        if !matches!(pose.as_str(), "seated" | "upright") {
+            return Err("bodyPose must be seated or upright.".to_string());
+        }
+    }
 
     for (idx, spot) in cat.spots.iter_mut().enumerate() {
         spot.color = spot.color.trim().to_string();
@@ -972,7 +980,8 @@ pub fn cat_schema_guide() -> serde_json::Value {
             "earScale": "Ear size multiplier (0.55..1.55, default 1.0)",
             "earSpacing": "Horizontal ear spread multiplier (0.70..1.35, default 1.0)",
             "earTilt": "Extra outward ear tilt in radians (-0.45 upright .. +0.65 outward/droopy, default 0.0)",
-            "bodyChubbiness": "Torso fullness multiplier (0.80..1.25, default 1.0)"
+            "bodyChubbiness": "Torso fullness multiplier (0.80..1.25, default 1.0)",
+            "bodyPose": { "values": ["seated", "upright"], "guide": "Upright sits on the haunches with the forepaws planted under the shoulders." }
         },
         "facialFeatureOptions": {
             "eyeScale": "Overall eye size multiplier (0.55..1.45, default 1.0)",

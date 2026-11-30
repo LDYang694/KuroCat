@@ -1,0 +1,152 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="640" height="640" viewBox="0 0 128 128">
+  <title>耄耋猫 · 蜂蜜色虎斑</title>
+  <defs>
+    <clipPath id="head"><rect width="128" height="96"/></clipPath>
+    <clipPath id="leg"><rect width="64" height="32"/></clipPath>
+    <radialGradient id="gold" cx=".43" cy=".43" r=".61">
+      <stop stop-color="#e9c48b"/><stop offset=".52" stop-color="#deb87e"/>
+      <stop offset=".8" stop-color="#caa371"/><stop offset="1" stop-color="#af895b"/>
+    </radialGradient>
+    <radialGradient id="sun"><stop stop-color="#ffe7b4" stop-opacity=".95"/><stop offset="1" stop-color="#f1d4a1" stop-opacity="0"/></radialGradient>
+    <radialGradient id="shadow"><stop stop-color="#88653f" stop-opacity=".67"/><stop offset="1" stop-color="#9d784c" stop-opacity="0"/></radialGradient>
+    <linearGradient id="falloff" x1=".32" y1=".1" x2=".69" y2="1">
+      <stop stop-color="#b28249" stop-opacity=".18"/><stop offset=".42" stop-color="#e0bc86" stop-opacity="0"/>
+      <stop offset=".62" stop-color="#aa8053" stop-opacity=".16"/><stop offset="1" stop-color="#876c4d" stop-opacity=".56"/>
+    </linearGradient>
+    <radialGradient id="chin" cx=".46" cy=".40" r=".57">
+      <stop stop-color="#cfb797"/><stop offset=".63" stop-color="#c1a681"/>
+      <stop offset="1" stop-color="#ae8f6c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="bridge" x1="0" y1=".18" x2="1" y2=".32">
+      <stop stop-color="#b58257" stop-opacity=".22"/><stop offset=".22" stop-color="#dca779"/>
+      <stop offset=".43" stop-color="#dfb486"/><stop offset=".7" stop-color="#c89a6c"/>
+      <stop offset="1" stop-color="#976b43"/>
+    </linearGradient>
+    <radialGradient id="cheekPad" cx=".45" cy=".39" r=".60">
+      <stop stop-color="#f5e3c4"/><stop offset=".55" stop-color="#f0dbb8"/>
+      <stop offset=".78" stop-color="#e4cdaf"/><stop offset="1" stop-color="#c2aa88"/>
+    </radialGradient>
+    <linearGradient id="crown" x1="0" y1="0" x2=".16" y2="1">
+      <stop stop-color="#b08350" stop-opacity=".04"/><stop offset=".45" stop-color="#bc8e58" stop-opacity=".52"/>
+      <stop offset=".82" stop-color="#a87945" stop-opacity=".91"/><stop offset="1" stop-color="#b88a55" stop-opacity=".43"/>
+    </linearGradient>
+    <linearGradient id="cheek" x2="1" y2=".15">
+      <stop stop-color="#b78750" stop-opacity=".38"/><stop offset=".43" stop-color="#a77945" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#a67b50" stop-opacity=".42"/>
+    </linearGradient>
+    <filter id="shortHair" x="-18%" y="-23%" width="136%" height="146%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".39 .27" numOctaves="2" seed="7" result="grain"/>
+      <feDisplacementMap in="SourceGraphic" in2="grain" scale="1.45" xChannelSelector="R" yChannelSelector="G"/>
+      <feGaussianBlur stdDeviation=".47"/>
+    </filter>
+    <filter id="wash" x="-30%" y="-35%" width="160%" height="170%" color-interpolation-filters="sRGB">
+      <feGaussianBlur stdDeviation="1.55"/>
+    </filter>
+    <filter id="furGrain" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency=".52 .29" numOctaves="3" seed="12"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+    <linearGradient id="chinFade" x2="0" y2="1">
+      <stop offset=".91" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="headCoat"><rect width="128" height="96" fill="url(#chinFade)"/></mask>
+    <linearGradient id="legFur" x1="0" y1=".2" x2="1" y2=".76">
+      <stop stop-color="#ce9e67"/><stop offset=".34" stop-color="#dfb177"/>
+      <stop offset=".7" stop-color="#eac58f"/><stop offset="1" stop-color="#edcd9c"/>
+    </linearGradient>
+    <linearGradient id="armWash" x2="0" y2="1">
+      <stop stop-color="white" stop-opacity="0"/><stop offset=".27" stop-color="white"/>
+      <stop offset=".88" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+    </linearGradient>
+    <mask id="shoulder"><rect width="64" height="32" fill="url(#armWash)"/></mask>
+    <!-- The two forelegs share a golden ground but have individually drawn bands. -->
+    <g id="legGround">
+      <rect width="64" height="32" fill="url(#legFur)"/>
+      <path fill="#f3d5a4" opacity=".49" d="M65 5 C51 6 44 13 31 14 C45 15 52 13 64 12Z"/>
+    </g>
+  </defs>
+  <g clip-path="url(#head)" mask="url(#headCoat)">
+    <rect width="128" height="96" fill="url(#gold)"/>
+    <rect width="128" height="96" fill="url(#falloff)"/>
+    <!-- Coordinates follow the frontal portrait. Eyes, nose and whiskers are animated separately. -->
+    <g transform="translate(64 54.54545) scale(1 .872727)">
+      <ellipse cx="-27" cy="-19" rx="33" ry="32" fill="url(#sun)" opacity=".79"/>
+      <ellipse cx="29" cy="-15" rx="24" ry="27" fill="url(#sun)" opacity=".66"/>
+      <ellipse cx="50" cy="1" rx="22" ry="31" fill="url(#shadow)"/>
+      <ellipse cx="-48" cy="8" rx="16" ry="27" fill="url(#shadow)" opacity=".57"/>
+      <ellipse cx="5" cy="35" rx="58" ry="22" fill="url(#shadow)"/>
+      <ellipse cx="38" cy="16" rx="30" ry="21" fill="url(#shadow)" opacity=".62"/>
+      <!-- Two long pale brow ridges turn toward the bridge, catching the light above the lids. -->
+      <g filter="url(#wash)">
+        <path fill="#efcc90" d="M-32 -45 Q-21 -39 -16 -28 Q-14 -22 -13 -12 Q-9 -9 -7 -9 Q-9 -21 -11 -31 Q-18 -45 -24 -48Z"/>
+        <path fill="#edca91" d="M9 -12 Q9 -26 14 -35 Q20 -46 26 -48 Q18 -43 17 -34 Q14 -24 14 -16Z"/>
+        <path fill="#967043" opacity=".55" d="M-35 -22 Q-31 -27 -24 -26 Q-18 -25 -14 -18 Q-19 -21 -23 -21 Q-29 -23 -34 -19Z"/>
+        <path fill="#88653d" opacity=".69" d="M12 -13 Q12 -21 18 -25 Q25 -30 34 -26 L35 -24 Q27 -25 23 -23 Q17 -20 13 -12Z"/>
+        <path fill="#ab8358" opacity=".56" d="M-33 -23 Q-29 -26 -23 -26 Q-27 -23 -29 -20 Q-31 -15 -28 -12 Q-32 -13 -33 -17Z M12 -15 Q14 -21 16 -21 Q13 -16 15 -13 Q17 -11 21 -10 Q15 -9 12 -11Z"/>
+      </g>
+      <!-- The fine fork in the centre ends higher than the darker outside marks. -->
+      <g fill="url(#crown)" filter="url(#shortHair)">
+        <path d="M-25 -58 Q-24 -49 -21 -44 Q-17 -39 -16 -35 Q-14 -41 -18 -47 Q-21 -51 -21 -57Z"/>
+        <path d="M-19 -44 Q-17 -39 -16 -35 C-15 -32 -16 -29 -14 -26 C-12 -29 -12.4 -35 -14 -39Z"/>
+        <path d="M-13 -56 Q-12 -48 -9 -43 Q-6 -39 -6 -35 Q-5 -32 -5.4 -29 C-3 -31 -3 -36 -4 -40 Q-6 -46 -10 -49Z"/>
+        <path d="M1 -58 Q-1 -50 -1 -42 Q-.8 -36 1 -32 Q3 -35 2.8 -40 Q2 -48 5 -53Z" opacity=".58"/>
+        <path d="M12 -50 Q10 -44 7.7 -40 Q5.7 -36 5.8 -29 Q8 -30 8.7 -35 Q9 -40 12 -43Z"/>
+        <path d="M23 -56 Q23 -48 18.5 -43 Q14 -38 13.7 -33 Q13 -29 14 -25 Q17.7 -29 18.8 -35 Q20 -42 24 -46Z"/>
+      </g>
+      <!-- Individual cheek markings: a descending temple stripe, a curved tear stripe, then broken bars. -->
+      <g filter="url(#shortHair)">
+        <path fill="#b08352" opacity=".68" d="M-32 -21 Q-41 -21 -44 -15 C-47 -11 -48 -4 -52 -2 Q-55 -1 -59 -2 Q-57 1 -51 .8 C-45 -1 -45 -10 -41 -14 Q-37 -18 -32 -18Z"/>
+        <path fill="#ad804f" opacity=".68" d="M-40 -8 Q-38 -6 -34 -4 Q-31 -2 -27 -1 Q-29 .4 -33 -1 Q-38 -3 -40 -8Z"/>
+        <path fill="#a57e50" opacity=".65" d="M-51 5 Q-46 2 -40 3.7 Q-35 5 -29 4 Q-31 7 -37 6.7 Q-46 5.6 -51 8Z"/>
+        <path fill="#ae8756" opacity=".63" d="M-54 14 Q-49 15 -43 13 Q-37 11 -31 13 Q-40 13.7 -45 17 Q-51 19 -54 17Z"/>
+        <path fill="#b18c60" opacity=".47" d="M-48 23 Q-41 23 -34 20 Q-29 19 -26 20 Q-32 21 -35 24 Q-42 27 -46 25Z"/>
+        <path fill="#aa7d49" opacity=".70" d="M36 -22 Q43 -21 46 -15 Q50 -7 53 -3 Q55 .6 58 .8 Q51 3 48 -4 Q44 -14 41 -16 Q39 -18 36 -18Z"/>
+        <path fill="#a2784c" opacity=".61" d="M42 -9 Q39 -4 34 -1 Q30 1 26 1 Q32 2.7 37 -.6 Q41 -3 42 -9Z"/>
+        <path fill="#9b764c" opacity=".72" d="M28 5 Q34 4.5 39 2.2 Q44 .6 51 3 Q54 4 56 3.7 Q55 7 51 7 Q43 4.7 39 5.9 Q32 8 28 7Z"/>
+        <path fill="#a17b52" opacity=".65" d="M30 12 Q40 9 44 10 Q49 11.4 55 10 Q51 14 45 13.5 Q36 13 30 15Z"/>
+      </g>
+      <!-- Broad, lower-set bridge. Its lit edge and warm tear channels carry through to the nose leather. -->
+      <g filter="url(#wash)">
+        <path fill="url(#bridge)" d="M-13 -18 Q-11 -11 -9 -7 Q-6.8 -.5 -9 6.8 Q-6 11 1 10 Q8 10 10 6 Q8.4 1 10 -5 Q12 -10 15 -16 Q9 -13 7 -18 Q5 -24 2 -26 Q-1 -14 -5 -12 Q-9 -11 -13 -18Z"/>
+        <path fill="#a57351" opacity=".62" d="M-15 -15 Q-11 -11 -10 -8 L-8 -2 Q-7 0 -7 3 Q-10 2 -12 -3 Q-14 -7 -17 -9Z"/>
+        <path fill="#946943" opacity=".72" d="M14 -15 Q10 -9 8.6 -3 Q7 1.5 8 5.8 Q10 8 10.7 4 Q10 -2 13 -7 Q16 -12 18 -12Z"/>
+      </g>
+      <ellipse cx="-6.4" cy="-12" rx="4" ry="10.5" fill="url(#sun)"/>
+      <ellipse cx="4" cy="34.5" rx="41" ry="12.2" fill="url(#chin)"/>
+      <path fill="#83674f" opacity=".82" filter="url(#wash)"
+            d="M-27 18 Q-21 25 -12 25 Q-4 24.8 1 20.7 Q9 24.8 18 23 Q24 22 28 19 Q24 28 16 29.5 Q7 28.7 1 27.6 Q-6 28.5 -14 30 Q-24 29 -27 18Z"/>
+      <g filter="url(#wash)">
+        <path fill="url(#cheekPad)" d="M-31 10 Q-29 4 -21 3.2 Q-15 2.3 -9 5.3 Q-7.5 11 -1.4 14.3 Q1.8 16.5 .7 20.5 Q-3 24.6 -13 25 C-22 25.2 -31 20 -32 16 Q-33 13 -31 10Z"/>
+        <path fill="url(#cheekPad)" d="M3.7 13.1 Q8 10 9.1 5.9 Q17 .9 25.3 3.4 C32.4 5.3 34 10.7 32.3 16.3 Q30.1 21.5 21.4 23.8 Q12.6 25.7 4.7 21.4 Q1.3 20 2 17.2Z"/>
+      </g>
+      <g fill="none" stroke-linecap="round">
+        <path stroke="#fff0cf" stroke-width=".56" opacity=".46" d="M-30 10 Q-33 9 -35 9 M-30 16 Q-35 16 -38 17 M-27 20 Q-31 21 -33 21 M29 7 Q33 5 36 5 M30 11.5 Q35 10.5 38 11 M30 17 Q35 17 38 18 M-9 30 Q-6 30 -4 29"/>
+        <path stroke="#98764e" stroke-width=".52" opacity=".31" d="M-27 -43 l1.8 3 M-24 -44 l1.5 2.7 M-3 -45 l.7 4 M8 -42 l-.9 3.3 M27 -41 l-2 3 M-45 23 l3 -1 M42 19 l3 -.6"/>
+      </g>
+    </g>
+    <rect width="128" height="96" filter="url(#furGrain)" opacity=".105" style="mix-blend-mode:multiply"/>
+  </g>
+  <g transform="translate(0 96)">
+    <g clip-path="url(#leg)" mask="url(#shoulder)">
+      <use xlink:href="#legGround"/>
+      <g fill="url(#cheek)" opacity=".77" filter="url(#shortHair)">
+        <path d="M-3 5 C12 4 17 8 29 7.8 C42 8 54 6.3 65 4.6 L65 7.3 C52 8.3 43 10.7 29 10.2 C15 9.6 9 7.5 -3 8.2Z"/>
+        <path d="M-4 13.5 C12 12 22 15.8 36 15.5 Q52 15 65 12.6 L65 14.5 C49 17 40 18.8 26 18 C14 17.3 9 15 -3 16Z"/>
+        <path d="M-3 22.2 C9 20.5 17 22.3 27 23 C37 23.8 46 22.7 53 21 C47 24 38 25.7 26 25.1 C14 24.4 6 23.6 -3 24.6Z"/>
+        <path d="M65 22.3 Q57 24.4 53 24.5 Q59 25.2 65 24.2Z" opacity=".57"/>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(64 96)">
+    <g clip-path="url(#leg)" mask="url(#shoulder)">
+      <g transform="translate(64 0) scale(-1 1)"><use xlink:href="#legGround"/></g>
+      <g fill="url(#cheek)" opacity=".77" filter="url(#shortHair)" transform="translate(64 0) scale(-1 1)">
+        <path d="M-2 4.3 C10 4.7 17 7 26 7.9 C41 9.1 52 7 65 4.8 L65 6.5 C49 10.5 39 11.1 24 10 C13 9.1 7 7.2 -2 7Z"/>
+        <path d="M-2 12.3 C11 12.2 19 14.9 33 15 C46 15.3 54 13.7 65 12.3 L65 15 C52 16.2 42 18.1 28 17.4 C15 17 9 14.6 -2 15.4Z"/>
+        <path d="M-2 20.9 C13 20.5 18 22.9 31 23 C38 23.1 43 22.2 51 21.5 C45 23.9 37 25.8 28 25.3 C16 24.8 9 23 -2 23.8Z"/>
+        <path d="M55 22.9 Q62 20.7 66 20.8 L66 22.6 Q60 22.6 55 23.8Z" opacity=".55"/>
+      </g>
+    </g>
+  </g>
+</svg>

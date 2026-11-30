@@ -22,7 +22,8 @@ import { catAudio, sampleTailYowlMouth } from './audio';
 import { t } from './i18n';
 import { colorWithAlpha, resolveCustomSkin, type CatSkinConfig, type ResolvedSkin } from './catSkins';
 import { drawArmCoat, drawHeadCoat, getCoatAtlas } from './catCoat';
-import { drawShorthairEye, drawShorthairHead, drawShorthairMuzzle } from './shorthairPortrait';
+import { drawShorthairEye, drawShorthairHead, drawShorthairMuzzle, drawShorthairTabbyChest } from './shorthairPortrait';
+import { drawPlantedForeleg } from './uprightCat';
 import { DaFeiYuRenderer, type DaFeiYuLayout } from './dafeiyuRenderer';
 import { GAMEPAD_BTN, type GamepadInputState } from './gamepadTypes';
 import type { PetInteractionEvent, PetTapZone } from './petInteraction';
@@ -2946,11 +2947,24 @@ export class KuroCatEngine {
   }
 
   private getLiveShoulder(paw: PawState, breath: number): Vec2 {
+    if (this.customSkin?.contour.bodyPose === 'upright') {
+      const chest = this.spinePoint(0.645, breath);
+      return { x: chest.x + (paw.side === 'left' ? -32 : 32), y: chest.y };
+    }
     const sp = this.spinePoint(paw.shoulderNormY, breath);
     return {
       x: sp.x + paw.shoulderHalfX,
       y: sp.y,
     };
+  }
+
+  private restingPaw(paw: PawState, breath: number): Vec2 {
+    const base = this.spinePoint(1, breath);
+    const left = paw.side === 'left';
+    if (this.customSkin?.contour.bodyPose === 'upright') {
+      return { x: base.x + (left ? -23 : 23), y: base.y - 4 };
+    }
+    return { x: base.x + (left ? -19 : 19), y: base.y };
   }
 
   private getLiveCurledPawPos(paw: PawState, breath: number): Vec2 {
@@ -4791,8 +4805,7 @@ export class KuroCatEngine {
       if (paw.mode === 'curled') {
         paw.target = this.getLiveCurledPawPos(paw, 0);
       } else if (paw.mode === 'idle') {
-        const baseSp = this.spinePoint(1.0, 0);
-        paw.target = { x: baseSp.x + (paw.side === 'left' ? -19 : 19), y: baseSp.y };
+        paw.target = this.restingPaw(paw, 0);
       }
     }
 
@@ -8042,7 +8055,9 @@ export class KuroCatEngine {
       ctx.save();
       ctx.globalAlpha = paw.idleWeight;
 
-      if (paw.side === 'right' && this.leftPaw.mode === 'mouse') {
+      if (this.customSkin?.contour.bodyPose === 'upright') {
+        drawPlantedForeleg(ctx, this.customSkin, this.loadedCoat, paw.side, this.getLiveShoulder(paw, breath), this.restingPaw(paw, breath));
+      } else if (paw.side === 'right' && this.leftPaw.mode === 'mouse') {
         const sh = this.getLiveShoulder(paw, breath);
         const baseSp = this.spinePoint(1.0, breath);
         this.drawPlumpCatArm(ctx, 'right', sh.x, sh.y + 4, baseSp.x + 30, baseSp.y - 2, 0, true);
@@ -8430,10 +8445,16 @@ export class KuroCatEngine {
     const isFox = contour.faceShape === 'fox';
     const isOval = contour.faceShape === 'oval';
     const shorthair = contour.faceShape === 'shorthair';
-
+    const foldedHead = shorthair && contour.earShape === 'folded';
+    const foldedTabby = foldedHead && s.pattern === 'tabby';
+    const upright = contour.bodyPose === 'upright';
     for (const slice of BODY_SLICES) {
       if (shorthair && slice.t < 0.38) continue;
       const sp = this.spinePoint(slice.t, breath);
+      if (upright && slice.t > 0.70) {
+        const hip = (slice.t - 0.70) / 0.30;
+        sp.y -= 12 * hip * hip * (3 - 2 * hip);
+      }
       let mult = 1.0;
       if (slice.t <= 0.14) {
         // Forehead / temples (keep slightly narrower than cheeks so square face has soft rounded top corners, not horns)
@@ -8450,7 +8471,9 @@ export class KuroCatEngine {
       } else {
         mult = chubby * (slice.t > 0.45 ? bellySwell : 1);
       }
-      const hw = slice.hw * mult * (shorthair && slice.t === 0.38 ? 0.82 : 1);
+      // Bring the chest in slightly above a pair of rounded, weight-bearing haunches.
+      const chestInset = upright ? 1 - 0.085 * Math.exp(-(((slice.t - 0.62) / 0.125) ** 2)) : 1;
+      const hw = slice.hw * mult * chestInset * (shorthair && slice.t === 0.38 ? 0.82 : 1);
 
       if (slice.t <= 0.38) {
         const tiltW = slice.t <= 0.30 ? 1.0 : (0.42 - slice.t) / 0.12;
@@ -8474,7 +8497,7 @@ export class KuroCatEngine {
       x: hcx - crownRelY * Math.sin(this.headTilt),
       y: hcy + crownRelY * Math.cos(this.headTilt),
     };
-    const basePt = this.spinePoint(1.0, breath);
+    const basePt = this.spinePoint(1, breath);
 
     ctx.save();
     if (!this.chromaKeyBg) {
@@ -8492,10 +8515,14 @@ export class KuroCatEngine {
     const scruffFootRot = Math.min(1, this.scruffAmount) * this.scruffSwing * 0.24;
     const scruffFootScaleX = 1 - Math.min(1, this.scruffAmount) * 0.14;
     const scruffFootScaleY = 1 + Math.min(1, this.scruffAmount) * 0.24;
-    for (const [fx, fy, rx, ry] of [
+    const hindPaws = upright ? [-1, 1].map(side => [
+      basePt.x + side * 45 + scruffFootSway, basePt.y - 8 + scruffFootDrop,
+      13 * scruffFootScaleX, 7.5 * scruffFootScaleY,
+    ]) : [
       [basePt.x - 42 + scruffFootSway, basePt.y - 3 + scruffFootDrop, 14.5 * scruffFootScaleX, 11.5 * scruffFootScaleY],
       [basePt.x + 32 + scruffFootSway, basePt.y - 1 + scruffFootDrop, 15.0 * scruffFootScaleX, 11.5 * scruffFootScaleY],
-    ]) {
+    ];
+    for (const [fx, fy, rx, ry] of hindPaws) {
       ctx.beginPath();
       ctx.ellipse(fx, fy, rx, ry, scruffFootRot, 0, Math.PI * 2);
       ctx.fill();
@@ -8539,7 +8566,7 @@ export class KuroCatEngine {
         }
       }
       ctx.lineTo(rightPts[rightPts.length - 1].x, rightPts[rightPts.length - 1].y);
-      ctx.quadraticCurveTo(basePt.x + purrShift, basePt.y + 6, leftPts[leftPts.length - 1].x, leftPts[leftPts.length - 1].y);
+      ctx.quadraticCurveTo(basePt.x + purrShift, basePt.y + (upright ? -10 : 6), leftPts[leftPts.length - 1].x, leftPts[leftPts.length - 1].y);
       for (let i = leftPts.length - 1; i > 0; i--) {
         const p0 = leftPts[i];
         const p1 = leftPts[i - 1];
@@ -8589,14 +8616,20 @@ export class KuroCatEngine {
       }
     }
 
-    if (s.bellyBibColor) {
+    if (s.bellyBibColor && !foldedTabby) {
       ctx.fillStyle = s.bellyBibColor;
       ctx.beginPath();
       ctx.ellipse(bibSp.x + purrShift, bibSp.y, 36, 62, torsoTilt, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    if (s.pattern === 'tabby' && s.stripeColor) {
+    if (foldedTabby) {
+      ctx.save();
+      ctx.translate(midTorso.x + purrShift, midTorso.y);
+      ctx.rotate(torsoTilt);
+      drawShorthairTabbyChest(ctx, s);
+      ctx.restore();
+    } else if (s.pattern === 'tabby' && s.stripeColor) {
       ctx.save();
       ctx.translate(midTorso.x + purrShift, midTorso.y);
       ctx.rotate(torsoTilt);
@@ -8768,7 +8801,7 @@ export class KuroCatEngine {
     }
 
     const atlas = this.loadedCoat;
-    if (atlas) {
+    if (atlas && !foldedHead) {
       const halfWidth = 62 * contour.headWidth;
       drawHeadCoat(ctx, atlas, maskShift - halfWidth, -35, halfWidth * 2, 87);
     }
@@ -8788,7 +8821,17 @@ export class KuroCatEngine {
       ctx.restore();
     }
 
-    // 4) Ears, face features & eyes in head-space
+    this.drawCustomFace(ctx, s, hcx, hcy);
+    ctx.restore();
+  }
+
+  private drawCustomFace(ctx: CanvasRenderingContext2D, s: ResolvedSkin, hcx: number, hcy: number): void {
+    const contour = s.contour;
+    const hwScale = contour.headWidth;
+    const jawSq = contour.jawSquareness;
+    const isOval = contour.faceShape === 'oval';
+    const shorthair = contour.faceShape === 'shorthair';
+    const foldedHead = shorthair && contour.earShape === 'folded';
     ctx.save();
     ctx.translate(hcx, hcy);
     ctx.rotate(this.headTilt);
@@ -8809,12 +8852,14 @@ export class KuroCatEngine {
       ctx.shadowColor = 'transparent';
       ctx.shadowOffsetY = 0;
       this.drawHeadphonesBack(ctx);
-      drawShorthairHead(ctx, s, turn, lTwitch, rTwitch, earPerk);
+      drawShorthairHead(ctx, s, turn, lTwitch, rTwitch, earPerk, this.loadedCoat);
       drawShorthairMuzzle(ctx, s, turn, Math.max(this.yawnAmount, this.tailYowlAmount));
+      ctx.save();
+      if (foldedHead) ctx.translate(0, 6);
       this.drawYawnOrLickMouth(ctx, turn, s.mouthColor || s.squintColor);
-      this.drawCustomEyes(ctx, s, turn, -1 + contour.eyeOffsetY * 11.0);
-      this.drawHeadphonesFront(ctx);
       ctx.restore();
+      this.drawCustomEyes(ctx, s, turn, (foldedHead ? -11.5 : -1) + contour.eyeOffsetY * 11.0);
+      this.drawHeadphonesFront(ctx);
       ctx.restore();
       return;
     }
@@ -9117,7 +9162,6 @@ export class KuroCatEngine {
     this.drawCustomEyes(ctx, s, wShift, -1 + contour.eyeOffsetY * 11.0);
     this.drawHeadphonesFront(ctx);
 
-    ctx.restore();
     ctx.restore();
   }
 
